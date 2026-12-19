@@ -1,0 +1,35 @@
+#!/bin/bash
+set -e
+
+# Password set karo (isse badal lena)
+RDP_USER="runner"
+RDP_PASS="ChangeMe@123"
+
+echo "[1/5] Packages update aur install..."
+sudo apt-get update -y
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  xfce4 xfce4-goodies xrdp dbus-x11 curl unzip
+
+echo "[2/5] xrdp ko XFCE par set karo..."
+echo "xfce4-session" > ~/.xsession
+sudo adduser xrdp ssl-cert || true
+sudo sed -i 's/^test -x \/etc\/X11\/Xsession.*/startxfce4/' /etc/xrdp/startwm.sh || true
+
+echo "[3/5] User password set karo..."
+echo "${RDP_USER}:${RDP_PASS}" | sudo chpasswd
+
+echo "[4/5] xrdp service start..."
+sudo systemctl enable xrdp
+sudo systemctl restart xrdp
+
+echo "[5/5] ngrok se tunnel kholo..."
+curl -sSL https://ngrok-agent.s3.amazonaws.com/ngrok.asc \
+  | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc >/dev/null
+echo "deb https://ngrok-agent.s3.amazonaws.com buster main" \
+  | sudo tee /etc/apt/sources.list.d/ngrok.list
+sudo apt-get update -y && sudo apt-get install -y ngrok
+
+# Apna ngrok token yahan daalo (ngrok.com se free milta hai)
+ngrok config add-authtoken YOUR_NGROK_TOKEN
+
+ngrok tcp 3389
